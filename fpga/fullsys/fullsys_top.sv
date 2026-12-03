@@ -40,8 +40,8 @@ module fullsys_top (
     logic d_dn_token, d_up_clk, d_up_valid, d_uart_tx, d_scan_out;
     logic [9:0] drv_led;
 
-    driver_top #(.FW_FILE("../driver/firmware.hex")) u_drv (
-        .CLOCK_50(CLOCK_50), .KEY(KEY), .SW(SW), .LEDR(drv_led),
+    driver_top #(.FW_FILE("../driver/firmware.hex"), .HELLO_FILE("../driver/hello.hex")) u_drv (
+        .CLOCK_50(CLOCK_50), .KEY(KEY), .SW(SW | 10'h100), .LEDR(drv_led),   // SW8 forced up: the FPGA chip copy resets on HIGH
         .HEX0(HEX0), .HEX1(HEX1), .HEX2(HEX2), .HEX3(HEX3), .HEX4(HEX4), .HEX5(HEX5),
         .dn_data(d_dn_data), .dn_clk(d_dn_clk), .dn_valid(d_dn_valid), .dn_token(d_dn_token),
         .scan_en(d_scan_en), .token_clk(d_token_clk),
@@ -50,7 +50,7 @@ module fullsys_top (
         .spi_sclk(c_spi_sclk), .spi_miso(d_spi_miso), .spi_cs_n(c_spi_cs_n),
         .mux_row(c_mux_row), .mux_col(c_mux_col),
         .i2c_scl(1'b1), .i2c_sda(1'b1),
-        .core_clk(d_core_clk), .hard_reset(d_hard_reset), .scan_in(d_scan_in), .scan_out(d_scan_out)
+        .core_clk(d_core_clk), .hard_reset(d_hard_reset), .scan_in(d_scan_in), .scan_out(d_scan_out), .esp_tx()
     );
 
     chip_fpga_top u_chip (

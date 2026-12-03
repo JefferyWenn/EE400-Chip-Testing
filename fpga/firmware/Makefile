@@ -1,6 +1,7 @@
 # make          -> firmware.hex
 # make install  -> also copies it to ../driver/
 # make dis      -> disassembly
+# make hello    -> hello.hex (prints HI forever), copied to ../driver/
 #
 # Needs the RISC-V compiler on your PATH, e.g.
 #   export PATH=~/tools/xpack-riscv-none-elf-gcc-13.2.0-2/bin:$PATH
@@ -30,10 +31,16 @@ firmware.hex: firmware.bin
 install: firmware.hex
 	cp firmware.hex ../driver/firmware.hex
 
+hello: hello.S link.ld
+	$(CC) $(LDFLAGS) -o hello.elf hello.S
+	$(OBJCOPY) -O binary hello.elf hello.bin
+	python3 bin2hex.py hello.bin hello.hex
+	cp hello.hex ../driver/hello.hex
+
 dis: firmware.elf
 	$(OBJDUMP) -d $< > firmware.dis
 
 clean:
-	rm -f firmware.elf firmware.bin firmware.hex firmware.dis
+	rm -f firmware.elf firmware.bin firmware.hex firmware.dis hello.elf hello.bin hello.hex
 
-.PHONY: all install dis clean
+.PHONY: all install hello dis clean

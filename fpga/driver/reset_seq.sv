@@ -1,7 +1,9 @@
 // Releases the chip and link resets one by one after start-up.
+// Counts chip clocks (tick), so the steps stay the same length in chip clocks at any speed.
 
 module reset_seq (
     input  logic clk,
+    input  logic tick,
     input  logic restart,
     output logic hard_reset     = 1'b1,   // to the chip, 1 = reset
     output logic tx_token_reset = 1'b0,
@@ -14,7 +16,7 @@ module reset_seq (
 
     always @(posedge clk) begin
         if (restart)          cnt <= 8'd0;
-        else if (cnt != 255)  cnt <= cnt + 1'b1;
+        else if (tick && cnt != 255) cnt <= cnt + 1'b1;
     end
 
     always @(posedge clk) begin

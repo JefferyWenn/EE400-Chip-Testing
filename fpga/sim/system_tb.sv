@@ -3,6 +3,9 @@
 // +SKEW_NS=n       extra delay per bus bit (bit i gets i * n)
 // +CLK_EXTRA_NS=n  extra delay on the clock wires
 // +RUN_MS=n        how long to run after the firmware is sent
+// +TEST=n          0 full firmware, 1 empty program, 2 HI program (SW5-4)
+// +SPEED=n         chip clock (SW7-6): 0 50 MHz, 1 25 MHz, 2 5 MHz, 3 500 kHz
+// +FAST=n          PLL clock step (KEY3 presses): 1..9 = 60, 66.7, 75, 80, 85.7, 92.3, 100, 109.1, 120 MHz
 
 `timescale 1ns/1ps
 
@@ -86,22 +89,73 @@ module system_tb;
         .SW(10'h0), .LEDR(chip_led)
     );
 
-    // SW1 up so the driver sends the firmware
+    // SW0 up for 2 us (reset, reads SW8-6), SW1 up so the driver sends the firmware,
+    // SW5-4 from +TEST, SW7-6 from +SPEED, SW8 up (the FPGA chip copy resets on HIGH)
+    integer test_sw, speed_sw, fast_n;
+    logic [9:0] drv_sw = 10'h103;
+    logic [3:0] drv_key = 4'hF;
+    logic [9:0] drv_led;
+    real bit_ns;
+    initial begin
+        if (!$value$plusargs("TEST=%d", test_sw))   test_sw  = 0;
+        if (!$value$plusargs("SPEED=%d", speed_sw)) speed_sw = 0;
+        if (!$value$plusargs("FAST=%d", fast_n))    fast_n   = 0;
+        drv_sw[5:4] = test_sw;
+        drv_sw[7:6] = speed_sw;
+        bit_ns = 434 * 20.0 * ((speed_sw == 0) ? 1 : (speed_sw == 1) ? 2 : (speed_sw == 2) ? 10 : 100);
+        if (fast_n > 0) bit_ns = 434 * 1000.0 / (1200.0 / (fast_n == 1 ? 20 : fast_n == 2 ? 18 : fast_n == 3 ? 16 :
+                                 fast_n == 4 ? 15 : fast_n == 5 ? 14 : fast_n == 6 ? 13 : fast_n == 7 ? 12 : fast_n == 8 ? 11 : 10));
+        $display("TEST=%0d SPEED=%0d FAST=%0d (UART bit %0.0f ns)", test_sw, speed_sw, fast_n, bit_ns);
+        #2000;
+        repeat (fast_n) begin drv_key[3] = 1'b0; #200; drv_key[3] = 1'b1; #200; end
+        drv_sw[0] = 1'b0;
+    end
     driver_top #(
-        .FW_FILE("/home/jwen68/Projects/EE400-Chip-Testing/fpga/driver/firmware.hex")
+        .FW_FILE("/home/jwen68/Projects/EE400-Chip-Testing/fpga/driver/firmware.hex"),
+        .HELLO_FILE("/home/jwen68/Projects/EE400-Chip-Testing/fpga/driver/hello.hex")
     ) drv (
-        .CLOCK_50(clock_50), .KEY(4'hF), .SW(10'h002), .LEDR(),
+        .CLOCK_50(clock_50), .KEY(drv_key), .SW(drv_sw), .LEDR(drv_led),
         .HEX0(), .HEX1(), .HEX2(), .HEX3(), .HEX4(), .HEX5(),
         .dn_data(d_dn_data), .dn_clk(d_dn_clk), .dn_valid(d_dn_valid), .dn_token(d_dn_token),
         .scan_en(d_scan_en), .token_clk(d_token_clk), .spi_sclk(d_spi_sclk),
         .up_valid(d_up_valid), .up_clk(d_up_clk), .up_data(d_up_data),
         .uart_rx(d_uart_rx), .spi_miso(d_spi_miso), .spi_cs_n(d_spi_cs_n), .uart_tx(d_uart_tx),
         .i2c_scl(i2c_scl), .i2c_sda(i2c_sda), .mux_row(d_mux_row), .mux_col(d_mux_col),
-        .core_clk(d_core_clk), .hard_reset(d_hard_reset), .scan_in(d_scan_in), .scan_out(d_scan_out)
+        .core_clk(d_core_clk), .hard_reset(d_hard_reset), .scan_in(d_scan_in), .scan_out(d_scan_out), .esp_tx(esp_tx)
     );
 
-    // print what the chip sends on UART (115200 baud at 50 MHz)
-    localparam real BIT_NS = 434 * 20.0;
+    // what the ESP32 would get: the driver's copy on esp_tx at 115200; decode the 0xB0 packets
+    wire esp_tx;
+    integer esp_bytes = 0, esp_good = 0, esp_bad = 0, esp_n = 0;
+    logic [7:0] esp_pkt [0:26];
+    logic [7:0] eb;
+    initial begin : esp_listener
+        integer i, k; logic [7:0] x;
+        forever begin
+            @(negedge esp_tx);
+            #(8680.0 * 1.5);
+            for (i = 0; i < 8; i = i + 1) begin eb[i] = esp_tx; #(8680.0); end
+            esp_bytes = esp_bytes + 1;
+            if (esp_n == 0 && eb != 8'hB0) ;                  // wait for a packet start
+            else begin
+                esp_pkt[esp_n] = eb; esp_n = esp_n + 1;
+                if (esp_n == 2 && eb != 8'h18) esp_n = 0;
+                if (esp_n == 27) begin
+                    x = 0; for (k = 0; k < 26; k = k + 1) x = x ^ esp_pkt[k];
+                    if (x == esp_pkt[26] && esp_pkt[24] == 8'h5A && esp_pkt[25] == 8'hA5) begin
+                        esp_good = esp_good + 1;
+                        if (esp_good <= 2)
+                            $display("[%0.2f ms] ESP32 gets packet: frame %0d, pixels %0d, press %02h/%02h",
+                                     $realtime/1.0e6, {esp_pkt[20], esp_pkt[21]}, {esp_pkt[22], esp_pkt[23]},
+                                     esp_pkt[18], esp_pkt[19]);
+                    end else esp_bad = esp_bad + 1;
+                    esp_n = 0;
+                end
+            end
+        end
+    end
+
+    // print what the chip sends on UART (434 chip clocks per bit)
     logic chip_tx;
     assign chip_tx = c_uart_tx;
 
@@ -111,8 +165,8 @@ module system_tb;
         integer i;
         forever begin
             @(negedge chip_tx);
-            #(BIT_NS * 1.5);
-            for (i = 0; i < 8; i = i + 1) begin rx_byte[i] = chip_tx; #(BIT_NS); end
+            #(bit_ns * 1.5);
+            for (i = 0; i < 8; i = i + 1) begin rx_byte[i] = chip_tx; #(bit_ns); end
             rx_count = rx_count + 1;
             if (rx_byte >= 8'h20 && rx_byte < 8'h7F)
                 $display("[%0.2f ms] chip sent 0x%02h '%c'", $realtime/1.0e6, rx_byte, rx_byte);
@@ -142,7 +196,7 @@ module system_tb;
     initial begin wait (chip_led[9]); $display("[%0.2f ms] chip LED9: result packet",   $realtime/1.0e6); end
 
     initial begin
-        #(2_000_000_000);
+        #(64'd20_000_000_000);
         $display("\n==== TIMEOUT: driver never finished (fw_loaded=%0b, byte %0d) ====",
                  drv.fw_loaded, drv.u_host.b);
         $finish;
@@ -172,6 +226,11 @@ module system_tb;
         $display("  chip LEDs 9..0            : %b", chip_led);
         $display("  SPI reads by chip         : %0d", spi_reads);
         $display("  bytes on chip UART        : %0d", rx_count);
+        $display("  driver LEDs 9..0          : %b  (LED4 = I2C write seen)", drv_led);
+        $display("  chip I2C writes seen      : %0d", drv.i2c_count);
+        $display("  PLL step %0d, locked %0d", drv.fast, drv.pll_locked);
+        $display("  ESP32 copy: %0d bytes, %0d good packets, %0d bad", esp_bytes, esp_good, esp_bad);
+        $display("  TEST=%0d HEX shows %02h %02h %02h", test_sw, drv.hex[23:16], drv.hex[15:8], drv.hex[7:0]);
         $finish;
     end
 

@@ -10,6 +10,8 @@ set_clock_groups -asynchronous \
     -group {up_clk} \
     -group {dn_token}
 
+# PLL clocks only go out to the chip clock pin
+derive_pll_clocks
 derive_clock_uncertainty
 
 set_false_path -from [all_inputs]
