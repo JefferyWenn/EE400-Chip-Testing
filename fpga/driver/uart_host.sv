@@ -20,8 +20,7 @@ module uart_host #(
     output logic [7:0] packets = 0,
     output logic [7:0] rx_count = 0,     // bytes received from the chip
     output logic [7:0] rx_last = 0,      // last byte
-    output logic [7:0] rx_prev = 0,      // the byte before it
-    output logic       rx_strobe = 0     // one pulse per byte received (the byte is rx_last)
+    output logic [7:0] rx_prev = 0       // the byte before it
 );
 
     logic [31:0] rom   [0:255];
@@ -106,7 +105,6 @@ module uart_host #(
     logic [7:0] data = 0, prev = 0;
 
     always @(posedge clk) begin
-        rx_strobe <= 1'b0;
         if (reset) begin
             busy <= 0; ack_seen <= 0; boot_ok <= 0; packets <= 0; prev <= 0;
             rx_count <= 0; rx_last <= 0; rx_prev <= 0;
@@ -130,7 +128,6 @@ module uart_host #(
                 rx_count <= rx_count + 1'b1;
                 rx_prev  <= rx_last;
                 rx_last  <= data;
-                rx_strobe <= 1'b1;
                 prev <= data;
             end
         end else

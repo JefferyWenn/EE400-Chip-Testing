@@ -121,39 +121,8 @@ module system_tb;
         .up_valid(d_up_valid), .up_clk(d_up_clk), .up_data(d_up_data),
         .uart_rx(d_uart_rx), .spi_miso(d_spi_miso), .spi_cs_n(d_spi_cs_n), .uart_tx(d_uart_tx),
         .i2c_scl(i2c_scl), .i2c_sda(i2c_sda), .mux_row(d_mux_row), .mux_col(d_mux_col),
-        .core_clk(d_core_clk), .hard_reset(d_hard_reset), .scan_in(d_scan_in), .scan_out(d_scan_out), .esp_tx(esp_tx)
+        .core_clk(d_core_clk), .hard_reset(d_hard_reset), .scan_in(d_scan_in), .scan_out(d_scan_out)
     );
-
-    // what the ESP32 would get: the driver's copy on esp_tx at 115200; decode the 0xB0 packets
-    wire esp_tx;
-    integer esp_bytes = 0, esp_good = 0, esp_bad = 0, esp_n = 0;
-    logic [7:0] esp_pkt [0:26];
-    logic [7:0] eb;
-    initial begin : esp_listener
-        integer i, k; logic [7:0] x;
-        forever begin
-            @(negedge esp_tx);
-            #(8680.0 * 1.5);
-            for (i = 0; i < 8; i = i + 1) begin eb[i] = esp_tx; #(8680.0); end
-            esp_bytes = esp_bytes + 1;
-            if (esp_n == 0 && eb != 8'hB0) ;                  // wait for a packet start
-            else begin
-                esp_pkt[esp_n] = eb; esp_n = esp_n + 1;
-                if (esp_n == 2 && eb != 8'h18) esp_n = 0;
-                if (esp_n == 27) begin
-                    x = 0; for (k = 0; k < 26; k = k + 1) x = x ^ esp_pkt[k];
-                    if (x == esp_pkt[26] && esp_pkt[24] == 8'h5A && esp_pkt[25] == 8'hA5) begin
-                        esp_good = esp_good + 1;
-                        if (esp_good <= 2)
-                            $display("[%0.2f ms] ESP32 gets packet: frame %0d, pixels %0d, press %02h/%02h",
-                                     $realtime/1.0e6, {esp_pkt[20], esp_pkt[21]}, {esp_pkt[22], esp_pkt[23]},
-                                     esp_pkt[18], esp_pkt[19]);
-                    end else esp_bad = esp_bad + 1;
-                    esp_n = 0;
-                end
-            end
-        end
-    end
 
     // print what the chip sends on UART (434 chip clocks per bit)
     logic chip_tx;
@@ -229,7 +198,6 @@ module system_tb;
         $display("  driver LEDs 9..0          : %b  (LED4 = I2C write seen)", drv_led);
         $display("  chip I2C writes seen      : %0d", drv.i2c_count);
         $display("  PLL step %0d, locked %0d", drv.fast, drv.pll_locked);
-        $display("  ESP32 copy: %0d bytes, %0d good packets, %0d bad", esp_bytes, esp_good, esp_bad);
         $display("  TEST=%0d HEX shows %02h %02h %02h", test_sw, drv.hex[23:16], drv.hex[15:8], drv.hex[7:0]);
         $finish;
     end

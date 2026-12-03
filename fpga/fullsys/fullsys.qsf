@@ -21,7 +21,6 @@ set_global_assignment -name SYSTEMVERILOG_FILE ../driver/fake_cnn.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../driver/hex7seg.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../driver/status.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../driver/chip_pll.sv
-set_global_assignment -name SYSTEMVERILOG_FILE ../driver/uart_fwd.sv
 # chip wrapper and TSMC stand-ins
 set_global_assignment -name SYSTEMVERILOG_FILE ../chip/chip_fpga_top.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../chip/chip_leds.sv

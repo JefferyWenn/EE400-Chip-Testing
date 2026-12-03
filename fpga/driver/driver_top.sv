@@ -41,9 +41,7 @@ module driver_top #(
     output logic       core_clk,    // PAD 44
     output logic       hard_reset,  // PAD 45, real chip: 0 = reset (SW8 up: 1 = reset, the FPGA chip copy)
     output logic       scan_in,     // PAD 46
-    input  logic       scan_out,    // PAD 47
-
-    output logic       esp_tx       // JP2 15: the chip's UART bytes again, at 115200, to the ESP32 (GPIO16)
+    input  logic       scan_out     // PAD 47
 );
 
     logic clk;
@@ -198,16 +196,12 @@ module driver_top #(
 
     logic fw_loaded, ack_seen, boot_ok;
     logic [7:0] packets, rx_count, rx_last, rx_prev;
-    logic       rx_strobe;
     uart_host #(.FW_FILE(FW_FILE), .HELLO_FILE(HELLO_FILE)) u_host (
         .clk(clk), .reset(restart), .start(startup_done & fw_go), .sel(test), .bit_clks(bit_clks),
         .tx(uart_rx), .rx(uart_tx),
         .loaded(fw_loaded), .ack_seen(ack_seen), .boot_ok(boot_ok), .packets(packets),
-        .rx_count(rx_count), .rx_last(rx_last), .rx_prev(rx_prev), .rx_strobe(rx_strobe)
+        .rx_count(rx_count), .rx_last(rx_last), .rx_prev(rx_prev)
     );
-
-    // copy of everything the chip sends, at a fixed 115200 baud, for the ESP32 Bluetooth bridge
-    uart_fwd u_fwd (.clk(clk), .reset(restart), .in_byte(rx_last), .in_valid(rx_strobe), .tx(esp_tx));
 
     // the chip's I2C write at boot (we only listen to the pins)
     logic i2c_seen;

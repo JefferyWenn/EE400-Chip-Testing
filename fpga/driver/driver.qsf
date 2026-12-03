@@ -28,7 +28,6 @@ set_global_assignment -name SYSTEMVERILOG_FILE fake_cnn.sv
 set_global_assignment -name SYSTEMVERILOG_FILE hex7seg.sv
 set_global_assignment -name SYSTEMVERILOG_FILE status.sv
 set_global_assignment -name SYSTEMVERILOG_FILE chip_pll.sv
-set_global_assignment -name SYSTEMVERILOG_FILE uart_fwd.sv
 # BaseJump (each module before the ones that use it)
 set_global_assignment -name SYSTEMVERILOG_FILE ../chip/rtl/basejump/bsg_launch_sync_sync.v
 set_global_assignment -name SYSTEMVERILOG_FILE ../chip/rtl/basejump/bsg_async_ptr_gray.v
@@ -106,7 +105,6 @@ set_location_assignment PIN_AF26 -to core_clk
 set_location_assignment PIN_AG25 -to hard_reset
 set_location_assignment PIN_AG26 -to scan_in
 set_location_assignment PIN_AH24 -to scan_out
-set_location_assignment PIN_AH27 -to esp_tx
 
 # clock
 set_location_assignment PIN_AF14 -to CLOCK_50
@@ -188,7 +186,6 @@ set_location_assignment PIN_AA25 -to HEX5[6]
 
 # all 3.3 V
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to core_clk
-set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to esp_tx
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to dn_clk
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to dn_data[*]
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to dn_token

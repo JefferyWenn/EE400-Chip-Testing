@@ -5,13 +5,6 @@
 // The strongest press = the pixel that dropped the most from its untouched value;
 // peak_val is that pixel's real ADC value (it goes down when you press).
 // If no pixel dropped by at least thresh, peak_val and peak_pos are both FF (no press).
-// The 12 result words carry real data (it goes through the chip and out its UART):
-//   words 0-7  4x4 pressure map, 2 areas per word: the biggest drop in each 4x4-pixel area
-//              (area = {row/4, col/4}, area 0 first, high byte first)
-//   word 8     {press point, its ADC value}  (FF FF = no press)
-//   word 9     frame counter
-//   word 10    pixels in this frame (256 = all)
-//   word 11    5AA5, marks this layout
 
 module fake_cnn (
     input  logic        clk,
@@ -63,18 +56,13 @@ module fake_cnn (
     logic grab_wait = 0, grabbing = 0;
 
     logic [7:0] here, diff;
-    logic [3:0] here_area;
     assign here = count[7:0];                                   // this pixel's number
-    assign here_area = {here[7:6], here[3:2]};                  // {row/4, col/4}
     assign diff = (press > base[here]) ? press - base[here] : 8'd0;
 
-    // the reply: header, length 12, then 12 data words
-    logic [7:0]  area [0:15];        // biggest drop per 4x4 area, this frame
-    logic [15:0] pay  [0:11];        // the 12 words being sent
-    logic [15:0] frame_no = 0;
+    // reply: header, length 12, then 12 data flits
     assign tx_data  = (idx == 0) ? 16'h0004 :
                       (idx == 1) ? 16'h000C :
-                                   pay[idx - 4'd2];
+                                   (16'hC000 | idx);
     assign tx_valid = (state == REPLY);
     assign cnn_state = state;
 
@@ -95,7 +83,6 @@ module fake_cnn (
                 IDLE: if (rx_valid && rx_data == 16'h0404) state <= LEN;
 
                 LEN: if (rx_valid) begin
-                    for (i = 0; i < 16; i = i + 1) area[i] <= 8'd0;
                     grabbing   <= grab_wait | (frames == 8'd3);
                     if (grab_wait) grab_wait <= 0;
                     count      <= 0;
@@ -117,12 +104,6 @@ module fake_cnn (
                         last_count <= count;
                         kick_lost  <= kick_lost + 1'b1;
                         grabbing   <= 0;
-                        frame_no   <= frame_no + 1'b1;
-                        for (i = 0; i < 8; i = i + 1) pay[i] <= {area[2*i], area[2*i+1]};
-                        pay[8]     <= 16'hFFFF;
-                        pay[9]     <= frame_no + 1'b1;
-                        pay[10]    <= {7'd0, count};
-                        pay[11]    <= 16'h5AA5;
                         idx        <= 0;
                         state      <= REPLY;
                     end
@@ -134,12 +115,6 @@ module fake_cnn (
                         peak_val   <= (max_val >= thresh) ? max_raw : 8'hFF;
                         peak_pos   <= (max_val >= thresh) ? max_pos : 8'hFF;
                         grabbing   <= 0;
-                        frame_no   <= frame_no + 1'b1;
-                        for (i = 0; i < 8; i = i + 1) pay[i] <= {area[2*i], area[2*i+1]};
-                        pay[8]     <= (max_val >= thresh) ? {max_pos, max_raw} : 16'hFFFF;
-                        pay[9]     <= frame_no + 1'b1;
-                        pay[10]    <= {7'd0, count};
-                        pay[11]    <= 16'h5AA5;
                         idx        <= 0;
                         state      <= REPLY;
                     end else if (rx_data == 16'h0404) begin
@@ -156,7 +131,6 @@ module fake_cnn (
                             max_pos <= here;
                             max_raw <= rx_data[7:0];
                         end
-                        if (diff > area[here_area]) area[here_area] <= diff;
                         if (here == pick) begin
                             pick_raw  <= rx_data[7:0];
                             pick_diff <= diff;

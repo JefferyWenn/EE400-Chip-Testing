@@ -50,7 +50,7 @@ module fullsys_top (
         .spi_sclk(c_spi_sclk), .spi_miso(d_spi_miso), .spi_cs_n(c_spi_cs_n),
         .mux_row(c_mux_row), .mux_col(c_mux_col),
         .i2c_scl(1'b1), .i2c_sda(1'b1),
-        .core_clk(d_core_clk), .hard_reset(d_hard_reset), .scan_in(d_scan_in), .scan_out(d_scan_out), .esp_tx()
+        .core_clk(d_core_clk), .hard_reset(d_hard_reset), .scan_in(d_scan_in), .scan_out(d_scan_out)
     );
 
     chip_fpga_top u_chip (
