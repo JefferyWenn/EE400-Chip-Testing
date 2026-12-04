@@ -17,9 +17,3 @@
 | ADC_CS_n | ADC chip select | 19 | spi_cs_n |
 | I2C_SCL | gain pot clock (MCP4018) | 21 | i2c_scl |
 | I2C_SDA | gain pot data (MCP4018) | 22 | i2c_sda |
-
-## Notes
-
-- Everything runs at 3.3 V.
-- Pressing a sensor lowers its ADC value (untouched about 0xC0, pressed about 0x8A).
-- Leave I2C_SCL / I2C_SDA unconnected: the chip writes gain 125 at boot, which makes presses almost invisible; unconnected, the pot keeps its better power-up value of 63.

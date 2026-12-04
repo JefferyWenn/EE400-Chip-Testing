@@ -20,12 +20,3 @@ Pin 1 is at the top left; pins are numbered counterclockwise.
 | 14 | up_valid | 30 | unused | 46 | hard_reset | 62 | dn_data[2] |
 | 15 | spi_sclk | 31 | unused | 47 | scan_in | 63 | dn_data[1] |
 | 16 | token_clk | 32 | unused | 48 | scan_out | 64 | dn_data[0] |
-
-## Notes
-
-- VDD = 1.8 V, VDDPST = 3.3 V, VSS / VSSPST = ground.
-- hard_reset (pin 46) is active-low: 0 = reset, 1 = run.
-- scan_en (pin 49) must be tied low, or the chip never leaves reset.
-- mux_row[0-3] and mux_col[0-3] go to the glove board's GND_SEL0-3 and RD_SEL0-3.
-- spi_sclk, spi_miso, spi_cs_n go to the glove board's ADC (ADC_SCLK, ADC_MISO, ADC_CS_n).
-- i2c_scl / i2c_sda go to the glove's gain pot; leave them unconnected to keep the better gain (63).
